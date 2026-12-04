@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Copy,
+  Eraser,
   FlipHorizontal2,
   Minus,
   Mountain,
@@ -374,116 +375,165 @@ export const SubToolbar: React.FC<SubToolbarProps> = ({
                 className="w-6 h-6 object-contain"
               />
             )}
-            <span className="font-medium text-white max-w-[125px] truncate">
+            <span className="font-medium text-white max-w-[115px] truncate">
               {activeStamp ? getStampLabel(activeStamp, lang) : ''}
             </span>
           </div>
 
-          <label className="flex items-center gap-2 shrink-0">
-            <span className="text-[#8d94a0]">{t.scale}</span>
-            <input
-              type="range"
-              min={0.1}
-              max={1.4}
-              step={0.02}
-              value={settings.stamp.scale}
-              onChange={(e) => onUpdateSettings('stamp', { scale: +e.target.value })}
-              className="w-20"
-            />
-            <span className="font-mono text-[11px] text-[#d5d8de] w-9">
-              {Math.round(settings.stamp.scale * 100)}%
-            </span>
-          </label>
+          {/* Inkarnate Placement Mode: Single | Area Brush | Erase */}
+          <div className="flex items-center bg-[#15171a] rounded-md p-0.5 border border-[#2e323b] shrink-0">
+            <button
+              onClick={() => onUpdateSettings('stamp', { placementMode: 'single' })}
+              className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                settings.stamp.placementMode === 'single'
+                  ? 'bg-[#2e333d] text-white'
+                  : 'text-[#9aa0ab] hover:text-white'
+              }`}
+            >
+              {t.modeSingle}
+            </button>
+            <button
+              onClick={() => onUpdateSettings('stamp', { placementMode: 'area' })}
+              title={t.areaTooltip}
+              className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                settings.stamp.placementMode === 'area'
+                  ? 'bg-[#d99b38] text-[#141518]'
+                  : 'text-[#9aa0ab] hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" /> {t.modeArea}
+            </button>
+            <button
+              onClick={() => onUpdateSettings('stamp', { placementMode: 'erase' })}
+              title={t.eraseTooltip}
+              className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                settings.stamp.placementMode === 'erase'
+                  ? 'bg-[#cf4d42] text-white'
+                  : 'text-[#9aa0ab] hover:text-white'
+              }`}
+            >
+              <Eraser className="w-3 h-3" /> {t.modeErase}
+            </button>
+          </div>
 
-          <label className="flex items-center gap-2 shrink-0">
-            <span className="text-[#8d94a0]">{t.angle}</span>
-            <input
-              type="range"
-              min={-180}
-              max={180}
-              step={5}
-              value={settings.stamp.rotation}
-              onChange={(e) => onUpdateSettings('stamp', { rotation: +e.target.value })}
-              className="w-16"
-            />
-            <span className="font-mono text-[11px] text-[#d5d8de] w-8">
-              {settings.stamp.rotation}°
-            </span>
-          </label>
+          {(settings.stamp.placementMode === 'area' ||
+            settings.stamp.placementMode === 'erase') && (
+            <label className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[#8d94a0]">{t.areaSize}</span>
+              <input
+                type="range"
+                min={28}
+                max={340}
+                step={4}
+                value={settings.stamp.areaRadius}
+                onChange={(e) => onUpdateSettings('stamp', { areaRadius: +e.target.value })}
+                className="w-20"
+              />
+              <span className="font-mono text-[11px] text-[#d5d8de] w-9">
+                {settings.stamp.areaRadius}px
+              </span>
+            </label>
+          )}
 
-          <button
-            onClick={() => onUpdateSettings('stamp', { flipX: !settings.stamp.flipX })}
-            title={t.flipTooltip}
-            className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
-              settings.stamp.flipX
-                ? 'bg-[#2e333d] border-[#e5a93b] text-[#e5a93b]'
-                : 'bg-[#22252b] border-[#30343e] text-[#b4bac6]'
-            }`}
-          >
-            <FlipHorizontal2 className="w-3 h-3" /> {t.flip}
-          </button>
+          {settings.stamp.placementMode === 'area' && (
+            <label className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[#8d94a0]">{t.density}</span>
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={settings.stamp.density}
+                onChange={(e) => onUpdateSettings('stamp', { density: +e.target.value })}
+                className="w-20"
+              />
+              <span className="font-mono text-[11px] text-[#e5a93b] w-8">
+                {Math.round(settings.stamp.density * 100)}%
+              </span>
+            </label>
+          )}
 
-          <button
-            onClick={() => onUpdateSettings('stamp', { scatter: !settings.stamp.scatter })}
-            title={t.scatterTooltip}
-            className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
-              settings.stamp.scatter
-                ? 'bg-[#d99b38] border-[#d99b38] text-[#141518] font-medium'
-                : 'bg-[#22252b] border-[#30343e] text-[#b4bac6]'
-            }`}
-          >
-            <Sparkles className="w-3 h-3" /> {t.scatter}
-          </button>
+          {settings.stamp.placementMode !== 'erase' && (
+            <>
+              <label className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[#8d94a0]">{t.scale}</span>
+                <input
+                  type="range"
+                  min={0.08}
+                  max={1.4}
+                  step={0.02}
+                  value={settings.stamp.scale}
+                  onChange={(e) => onUpdateSettings('stamp', { scale: +e.target.value })}
+                  className="w-16"
+                />
+                <span className="font-mono text-[11px] text-[#d5d8de] w-8">
+                  {Math.round(settings.stamp.scale * 100)}%
+                </span>
+              </label>
 
-          <button
-            onClick={() =>
-              onUpdateSettings('stamp', {
-                randomCategoryCycle: !settings.stamp.randomCategoryCycle,
-              })
-            }
-            title={t.shuffleTooltip}
-            className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
-              settings.stamp.randomCategoryCycle
-                ? 'bg-[#2e333d] border-[#e5a93b] text-[#e5a93b]'
-                : 'bg-[#22252b] border-[#30343e] text-[#b4bac6]'
-            }`}
-          >
-            <Shuffle className="w-3 h-3" /> {t.shuffle}
-          </button>
+              <button
+                onClick={() =>
+                  onUpdateSettings('stamp', { autoVariant: !settings.stamp.autoVariant })
+                }
+                title={t.variantTooltip}
+                className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
+                  settings.stamp.autoVariant
+                    ? 'bg-[#2e333d] border-[#e5a93b] text-[#e5a93b]'
+                    : 'bg-[#22252b] border-[#30343e] text-[#b4bac6]'
+                }`}
+              >
+                <Shuffle className="w-3 h-3" /> {t.variant}
+              </button>
 
-          <div className="h-4 w-px bg-[#2e323b] shrink-0" />
+              {settings.stamp.placementMode === 'single' && (
+                <button
+                  onClick={() => onUpdateSettings('stamp', { flipX: !settings.stamp.flipX })}
+                  title={t.flipTooltip}
+                  className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
+                    settings.stamp.flipX
+                      ? 'bg-[#2e333d] border-[#e5a93b] text-[#e5a93b]'
+                      : 'bg-[#22252b] border-[#30343e] text-[#b4bac6]'
+                  }`}
+                >
+                  <FlipHorizontal2 className="w-3 h-3" /> {t.flip}
+                </button>
+              )}
 
-          <button
-            onClick={() =>
-              onUpdateSettings('stamp', {
-                terrainLock: settings.stamp.terrainLock === 'land' ? 'any' : 'land',
-              })
-            }
-            title={t.landOnlyStampTooltip}
-            className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
-              settings.stamp.terrainLock === 'land'
-                ? 'bg-[#2f3b26] border-[#78a852] text-[#c7eba8]'
-                : 'bg-[#22252b] border-[#30343e] text-[#b4bac6] hover:text-white'
-            }`}
-          >
-            <Mountain className="w-3 h-3" /> {t.landOnly}
-          </button>
+              <div className="h-4 w-px bg-[#2e323b] shrink-0" />
 
-          <button
-            onClick={() =>
-              onUpdateSettings('stamp', {
-                terrainLock: settings.stamp.terrainLock === 'sea' ? 'any' : 'sea',
-              })
-            }
-            title={t.seaOnlyStampTooltip}
-            className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
-              settings.stamp.terrainLock === 'sea'
-                ? 'bg-[#1f3642] border-[#5aa6c4] text-[#b8e6f7]'
-                : 'bg-[#22252b] border-[#30343e] text-[#b4bac6] hover:text-white'
-            }`}
-          >
-            <Waves className="w-3 h-3" /> {t.seaOnly}
-          </button>
+              <button
+                onClick={() =>
+                  onUpdateSettings('stamp', {
+                    terrainLock: settings.stamp.terrainLock === 'land' ? 'any' : 'land',
+                  })
+                }
+                title={t.landOnlyStampTooltip}
+                className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
+                  settings.stamp.terrainLock === 'land'
+                    ? 'bg-[#2f3b26] border-[#78a852] text-[#c7eba8]'
+                    : 'bg-[#22252b] border-[#30343e] text-[#b4bac6] hover:text-white'
+                }`}
+              >
+                <Mountain className="w-3 h-3" /> {t.landOnly}
+              </button>
+
+              <button
+                onClick={() =>
+                  onUpdateSettings('stamp', {
+                    terrainLock: settings.stamp.terrainLock === 'sea' ? 'any' : 'sea',
+                  })
+                }
+                title={t.seaOnlyStampTooltip}
+                className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] cursor-pointer shrink-0 ${
+                  settings.stamp.terrainLock === 'sea'
+                    ? 'bg-[#1f3642] border-[#5aa6c4] text-[#b8e6f7]'
+                    : 'bg-[#22252b] border-[#30343e] text-[#b4bac6] hover:text-white'
+                }`}
+              >
+                <Waves className="w-3 h-3" /> {t.seaOnly}
+              </button>
+            </>
+          )}
         </>
       )}
 

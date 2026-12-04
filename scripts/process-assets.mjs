@@ -149,6 +149,63 @@ const SHEETS = [
       { id: 'parch_flourish', holes: true },
     ],
   },
+  {
+    file: 'sheet_single_pines_1796421004006.jpg',
+    items: [
+      { id: 'tree_pine_1', holes: false },
+      { id: 'tree_pine_2', holes: false },
+      { id: 'tree_pine_3', holes: false },
+      { id: 'tree_pine_4', holes: true },
+      { id: 'tree_pine_5', holes: false },
+      { id: 'tree_winter_1', holes: false },
+      { id: 'tree_winter_2', holes: false },
+      { id: 'tree_winter_3', holes: false },
+      { id: 'tree_winter_4', holes: false },
+    ],
+  },
+  {
+    file: 'sheet_single_broadleaf_1796421005232.jpg',
+    items: [
+      { id: 'tree_oak_1', holes: false },
+      { id: 'tree_oak_2', holes: false },
+      { id: 'tree_oak_3', holes: false },
+      { id: 'tree_autumn_1', holes: false },
+      { id: 'tree_autumn_2', holes: false },
+      { id: 'tree_autumn_3', holes: false },
+      { id: 'tree_dead_1', holes: true },
+      { id: 'tree_dead_2', holes: true },
+      { id: 'tree_palm_1', holes: true },
+    ],
+  },
+  {
+    file: 'sheet_single_mountains_1796421003919.jpg',
+    items: [
+      { id: 'peak_snow_1', holes: false },
+      { id: 'peak_snow_2', holes: false },
+      { id: 'peak_snow_3', holes: false },
+      { id: 'peak_snow_4', holes: false },
+      { id: 'peak_rock_1', holes: false },
+      { id: 'peak_rock_2', holes: false },
+      { id: 'peak_rock_3', holes: false },
+      { id: 'hill_single_green', holes: false },
+      { id: 'hill_single_brown', holes: false },
+    ],
+  },
+  {
+    file: 'sheet_single_parchment_1796421007682.jpg',
+    inkMode: true,
+    items: [
+      { id: 'parch_peak_1', holes: true },
+      { id: 'parch_peak_2', holes: true },
+      { id: 'parch_peak_3', holes: true },
+      { id: 'parch_pine_1', holes: true },
+      { id: 'parch_pine_2', holes: true },
+      { id: 'parch_pine_3', holes: true },
+      { id: 'parch_oak_1', holes: true },
+      { id: 'parch_gnarled_1', holes: true },
+      { id: 'parch_hill_1', holes: true },
+    ],
+  },
 ];
 
 function isNearWhite(r, g, b, threshold = 240, maxSat = 18) {

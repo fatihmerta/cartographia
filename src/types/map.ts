@@ -12,6 +12,7 @@ export type ToolType =
 
 export type StampCategory =
   | 'all'
+  | 'singles'
   | 'parchment'
   | 'mountains'
   | 'forests'
@@ -25,13 +26,17 @@ export interface StampAsset {
   id: string;
   name: string;
   nameEn?: string;
-  category: Exclude<StampCategory, 'all'>;
+  category: Exclude<StampCategory, 'all' | 'singles'>;
   pack: MapMode;
   src: string;
   defaultScale: number;
   tags: string[];
   /** Vertical anchor (0.5 = center, 0.75 = near base for isometric Y-sorting) */
   anchorY: number;
+  /** True for modular individual trees/peaks ideal for Inkarnate Area Brush */
+  isSingle?: boolean;
+  /** Variant group id so Area Brush & Single clicks cycle matching variants naturally */
+  stampSet?: string;
 }
 
 export interface TextureAsset {
@@ -207,10 +212,11 @@ export interface ToolSettings {
     flipX: boolean;
     opacity: number;
     blendMode: 'source-over' | 'multiply';
-    scatter: boolean;
-    scatterSpacing: number;
-    scatterJitter: number;
-    randomCategoryCycle: boolean; // Inkarnate-style automatic variation cycling within same category!
+    placementMode: 'single' | 'area' | 'erase';
+    areaRadius: number; // 30..360 px
+    density: number; // 0.1..1.0
+    scatterJitter: number; // random scale/flip variation
+    autoVariant: boolean; // cycle variants within stampSet (or category fallback)
     terrainLock: TerrainLock;
   };
   path: {

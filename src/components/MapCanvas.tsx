@@ -54,7 +54,7 @@ interface MapCanvasProps {
   selection: SelectionItem[];
   onChangeSelection: (sel: SelectionItem[]) => void;
   onAddStamps: (newStamps: StampInstance[], commit?: boolean) => void;
-  onCommitStampsHistory: () => void;
+  onEraseStampsByIds: (ids: Set<string>) => void;
   onAddPath: (path: PathObject) => void;
   onAddText: (text: TextObject) => void;
   onCommitTransform: (
@@ -221,7 +221,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   selection,
   onChangeSelection,
   onAddStamps,
-  onCommitStampsHistory,
+  onEraseStampsByIds,
   onAddPath,
   onAddText,
   onCommitTransform,
@@ -254,6 +254,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   const cursorWorldRef = useRef<Point | null>(null);
   const marqueeRef = useRef<{ start: Point; end: Point; additive: boolean } | null>(null);
   const draftPathRef = useRef<Point[] | null>(null);
+  const livePaintedStampsRef = useRef<StampInstance[]>([]);
+  const liveErasedIdsRef = useRef<Set<string>>(new Set());
   const liveTransformRef = useRef<{
     ids: Set<string>;
     dx: number;
@@ -269,7 +271,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       | 'pan'
       | 'mask'
       | 'brush'
-      | 'scatter'
+      | 'stamp_area'
+      | 'stamp_erase'
       | 'path'
       | 'move'
       | 'scale'
@@ -369,6 +372,14 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const mergedStamps =
+      livePaintedStampsRef.current.length > 0 || liveErasedIdsRef.current.size > 0
+        ? [
+            ...p.stamps.filter((s) => !liveErasedIdsRef.current.has(s.id)),
+            ...livePaintedStampsRef.current,
+          ]
+        : p.stamps;
+
     renderMapScene(
       ctx,
       {
@@ -376,7 +387,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
         coastline: p.coastline,
         effects: p.effects,
         layers: p.layers,
-        stamps: p.stamps,
+        stamps: mergedStamps,
         paths: p.paths,
         texts: p.texts,
         customAssets: p.customAssets,
@@ -578,20 +589,46 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       ctx.stroke();
       ctx.restore();
     } else if (p.activeTool === 'stamp') {
-      const allowed = matchesTerrainLock(cwPt.x, cwPt.y, p.settings.stamp.terrainLock);
-      const allAssets = [...BUILTIN_STAMPS, ...p.customAssets];
-      const asset = allAssets.find((a) => a.id === p.settings.stamp.assetId);
-      const img = asset ? assetManager.getImage(asset.src) : null;
-      if (asset && img) {
-        const w = img.naturalWidth * p.settings.stamp.scale * z;
-        const h = img.naturalHeight * p.settings.stamp.scale * z;
+      const mode = p.settings.stamp.placementMode;
+      if (mode === 'area' || mode === 'erase') {
+        const sr = p.settings.stamp.areaRadius * z;
         ctx.save();
-        ctx.translate(sp.x, sp.y);
-        ctx.rotate((p.settings.stamp.rotation * Math.PI) / 180);
-        if (p.settings.stamp.flipX) ctx.scale(-1, 1);
-        ctx.globalAlpha = allowed ? p.settings.stamp.opacity * 0.65 : 0.22;
-        ctx.drawImage(img, -w / 2, -h * asset.anchorY, w, h);
+        ctx.strokeStyle = mode === 'erase' ? '#e85d52' : '#e5a93b';
+        ctx.fillStyle =
+          mode === 'erase'
+            ? 'rgba(232, 93, 82, 0.10)'
+            : 'rgba(229, 169, 59, 0.08)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Small center crosshair
+        ctx.beginPath();
+        ctx.moveTo(sp.x - 4, sp.y);
+        ctx.lineTo(sp.x + 4, sp.y);
+        ctx.moveTo(sp.x, sp.y - 4);
+        ctx.lineTo(sp.x, sp.y + 4);
+        ctx.stroke();
         ctx.restore();
+      } else {
+        const allowed = matchesTerrainLock(cwPt.x, cwPt.y, p.settings.stamp.terrainLock);
+        const allAssets = [...BUILTIN_STAMPS, ...p.customAssets];
+        const asset = allAssets.find((a) => a.id === p.settings.stamp.assetId);
+        const img = asset ? assetManager.getImage(asset.src) : null;
+        if (asset && img) {
+          const w = img.naturalWidth * p.settings.stamp.scale * z;
+          const h = img.naturalHeight * p.settings.stamp.scale * z;
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.rotate((p.settings.stamp.rotation * Math.PI) / 180);
+          if (p.settings.stamp.flipX) ctx.scale(-1, 1);
+          ctx.globalAlpha = allowed ? p.settings.stamp.opacity * 0.68 : 0.22;
+          ctx.drawImage(img, -w / 2, -h * asset.anchorY, w, h);
+          ctx.restore();
+        }
       }
     }
   }, [matchesTerrainLock]);
@@ -890,13 +927,23 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   };
 
   const pickStampAssetId = (): string => {
-    if (!settings.stamp.randomCategoryCycle) return settings.stamp.assetId;
     const allAssets = [...BUILTIN_STAMPS, ...customAssets];
     const curr = allAssets.find((a) => a.id === settings.stamp.assetId);
-    if (!curr) return settings.stamp.assetId;
-    const peers = allAssets.filter((a) => a.category === curr.category);
-    if (peers.length <= 1) return settings.stamp.assetId;
-    return peers[Math.floor(Math.random() * peers.length)].id;
+    if (!curr || !settings.stamp.autoVariant) return settings.stamp.assetId;
+    // Prefer matching modular stampSet (e.g. pine_trees, snow_peaks, parch_pines)!
+    if (curr.stampSet) {
+      const setPeers = allAssets.filter((a) => a.stampSet === curr.stampSet);
+      if (setPeers.length > 1) {
+        return setPeers[Math.floor(Math.random() * setPeers.length)].id;
+      }
+    }
+    const catPeers = allAssets.filter(
+      (a) => a.category === curr.category && Boolean(a.isSingle) === Boolean(curr.isSingle)
+    );
+    if (catPeers.length > 1) {
+      return catPeers[Math.floor(Math.random() * catPeers.length)].id;
+    }
+    return settings.stamp.assetId;
   };
 
   const makeStampInstance = (pt: Point, jitter = false): StampInstance => {
@@ -911,16 +958,100 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       assetId,
       x: pt.x,
       y: pt.y,
-      scale: Math.max(0.08, settings.stamp.scale * jScale),
+      scale: Math.max(0.06, settings.stamp.scale * jScale),
       rotation: settings.stamp.rotation,
       flipX:
-        jitter && settings.stamp.scatterJitter > 0.05
+        jitter && settings.stamp.scatterJitter > 0.03
           ? Math.random() > 0.5
           : settings.stamp.flipX,
       opacity: settings.stamp.opacity,
       blendMode: settings.stamp.blendMode,
       customSrc: asset?.category === 'custom' ? asset.src : undefined,
     };
+  };
+
+  /**
+   * Inkarnate-style Area Placement Brush dab!
+   * Sprays individual modular trees/peaks inside circular `areaRadius` with Poisson-disc spacing
+   * controlled directly by `density` (0.1 sparse .. 1.0 dense forest).
+   */
+  const sprayAreaStamps = (cx: number, cy: number) => {
+    const R = settings.stamp.areaRadius;
+    const density = settings.stamp.density; // 0.1..1.0
+    const allAssets = [...BUILTIN_STAMPS, ...customAssets];
+    const activeAsset = allAssets.find((a) => a.id === settings.stamp.assetId);
+    const img = activeAsset ? assetManager.getImage(activeAsset.src) : null;
+    const visualSize = Math.max(
+      14,
+      (img ? Math.min(img.naturalWidth, img.naturalHeight) : 180) * settings.stamp.scale
+    );
+
+    // Density controls spacing: sparse (~1.8x size) down to dense overlapping canopy (~0.38x size)
+    const minSpacing = Math.max(8, visualSize * (1.85 - density * 1.48));
+    const minSpacingSq = minSpacing * minSpacing;
+
+    const areaCount = Math.max(
+      2,
+      Math.min(36, Math.round(((Math.PI * R * R) / minSpacingSq) * 0.72))
+    );
+
+    const existing = stamps;
+    const live = livePaintedStampsRef.current;
+
+    let added = 0;
+    for (let i = 0; i < areaCount; i++) {
+      const u = Math.random();
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.sqrt(u) * R;
+      const px = cx + Math.cos(angle) * dist;
+      const py = cy + Math.sin(angle) * dist;
+
+      if (px < 8 || py < 8 || px > meta.width - 8 || py > meta.height - 8) continue;
+      if (!matchesTerrainLock(px, py, settings.stamp.terrainLock)) continue;
+
+      let tooClose = false;
+      for (let j = existing.length - 1; j >= 0; j--) {
+        const s = existing[j];
+        const dx = px - s.x;
+        const dy = py - s.y;
+        if (dx * dx + dy * dy < minSpacingSq) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (tooClose) continue;
+
+      for (let j = live.length - 1; j >= 0; j--) {
+        const s = live[j];
+        const dx = px - s.x;
+        const dy = py - s.y;
+        if (dx * dx + dy * dy < minSpacingSq) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (tooClose) continue;
+
+      live.push(makeStampInstance({ x: px, y: py }, true));
+      added++;
+    }
+
+    if (added > 0) scheduleSceneDraw();
+  };
+
+  const eraseAreaStamps = (cx: number, cy: number) => {
+    const rSq = settings.stamp.areaRadius * settings.stamp.areaRadius;
+    let changed = false;
+    for (const s of stamps) {
+      if (liveErasedIdsRef.current.has(s.id)) continue;
+      const dx = s.x - cx;
+      const dy = s.y - cy;
+      if (dx * dx + dy * dy <= rSq) {
+        liveErasedIdsRef.current.add(s.id);
+        changed = true;
+      }
+    }
+    if (changed) scheduleSceneDraw();
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1007,18 +1138,31 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       };
       scheduleSceneDraw();
     } else if (activeTool === 'stamp') {
-      if (settings.stamp.scatter) {
-        if (matchesTerrainLock(worldPt.x, worldPt.y, settings.stamp.terrainLock)) {
-          onAddStamps([makeStampInstance(worldPt, true)], false);
-        }
+      const effMode =
+        settings.stamp.placementMode === 'erase' ||
+        (settings.stamp.placementMode === 'area' && e.altKey)
+          ? 'erase'
+          : settings.stamp.placementMode;
+
+      if (effMode === 'erase') {
+        liveErasedIdsRef.current = new Set();
+        eraseAreaStamps(worldPt.x, worldPt.y);
         dragRef.current = {
           ...dragRef.current,
-          type: 'scatter',
+          type: 'stamp_erase',
+          lastWorld: worldPt,
+        };
+      } else if (effMode === 'area') {
+        livePaintedStampsRef.current = [];
+        sprayAreaStamps(worldPt.x, worldPt.y);
+        dragRef.current = {
+          ...dragRef.current,
+          type: 'stamp_area',
           lastScatter: worldPt,
         };
       } else {
         if (matchesTerrainLock(worldPt.x, worldPt.y, settings.stamp.terrainLock)) {
-          onAddStamps([makeStampInstance(worldPt, false)], true);
+          onAddStamps([makeStampInstance(worldPt, settings.stamp.autoVariant)], true);
         }
       }
     } else if (activeTool === 'path') {
@@ -1277,18 +1421,16 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
         scheduleSceneDraw();
       }
       scheduleHudDraw();
-    } else if (drag.type === 'scatter') {
+    } else if (drag.type === 'stamp_area') {
       const dist = Math.hypot(worldPt.x - drag.lastScatter.x, worldPt.y - drag.lastScatter.y);
-      if (dist >= settings.stamp.scatterSpacing) {
-        const jx = (Math.random() - 0.5) * settings.stamp.scatterSpacing * 0.35;
-        const jy = (Math.random() - 0.5) * settings.stamp.scatterSpacing * 0.35;
-        const px = worldPt.x + jx;
-        const py = worldPt.y + jy;
-        if (matchesTerrainLock(px, py, settings.stamp.terrainLock)) {
-          onAddStamps([makeStampInstance({ x: px, y: py }, true)], false);
-        }
+      const step = Math.max(12, settings.stamp.areaRadius * 0.28);
+      if (dist >= step) {
+        sprayAreaStamps(worldPt.x, worldPt.y);
         drag.lastScatter = worldPt;
       }
+      scheduleHudDraw();
+    } else if (drag.type === 'stamp_erase') {
+      eraseAreaStamps(worldPt.x, worldPt.y);
       scheduleHudDraw();
     } else if (drag.type === 'path' && draftPathRef.current) {
       const last = draftPathRef.current[draftPathRef.current.length - 1];
@@ -1330,8 +1472,18 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       onMaskStrokeEnd();
     } else if (drag.type === 'brush') {
       onPaintStrokeEnd();
-    } else if (drag.type === 'scatter') {
-      onCommitStampsHistory();
+    } else if (drag.type === 'stamp_area') {
+      if (livePaintedStampsRef.current.length > 0) {
+        const batch = livePaintedStampsRef.current;
+        livePaintedStampsRef.current = [];
+        onAddStamps(batch, true);
+      }
+    } else if (drag.type === 'stamp_erase') {
+      if (liveErasedIdsRef.current.size > 0) {
+        const ids = liveErasedIdsRef.current;
+        liveErasedIdsRef.current = new Set();
+        onEraseStampsByIds(ids);
+      }
     } else if (drag.type === 'path') {
       const pts = draftPathRef.current;
       draftPathRef.current = null;

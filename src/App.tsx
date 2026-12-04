@@ -107,17 +107,18 @@ const DEFAULT_TOOL_SETTINGS: ToolSettings = {
     textureScale: 1,
   },
   stamp: {
-    assetId: 'mountain_snow_range',
-    scale: 0.4,
+    assetId: 'tree_pine_1',
+    scale: 0.2,
     rotation: 0,
     flipX: false,
     opacity: 1,
     blendMode: 'source-over',
-    scatter: false,
-    scatterSpacing: 62,
-    scatterJitter: 0.2,
-    randomCategoryCycle: false,
-    terrainLock: 'any',
+    placementMode: 'area',
+    areaRadius: 110,
+    density: 0.55,
+    scatterJitter: 0.18,
+    autoVariant: true,
+    terrainLock: 'land',
   },
   path: {
     kind: 'river',
@@ -999,7 +1000,10 @@ export default function App() {
         } else if (activeTool === 'stamp') {
           setSettings((s) => ({
             ...s,
-            stamp: { ...s.stamp, scale: Math.max(0.1, +(s.stamp.scale - 0.05).toFixed(2)) },
+            stamp:
+              s.stamp.placementMode === 'single'
+                ? { ...s.stamp, scale: Math.max(0.08, +(s.stamp.scale - 0.04).toFixed(2)) }
+                : { ...s.stamp, areaRadius: Math.max(28, s.stamp.areaRadius - 14) },
           }));
         }
       } else if (k === ']') {
@@ -1016,7 +1020,10 @@ export default function App() {
         } else if (activeTool === 'stamp') {
           setSettings((s) => ({
             ...s,
-            stamp: { ...s.stamp, scale: Math.min(1.4, +(s.stamp.scale + 0.05).toFixed(2)) },
+            stamp:
+              s.stamp.placementMode === 'single'
+                ? { ...s.stamp, scale: Math.min(1.4, +(s.stamp.scale + 0.04).toFixed(2)) }
+                : { ...s.stamp, areaRadius: Math.min(340, s.stamp.areaRadius + 14) },
           }));
         }
       } else if (k === 'f' && activeTool === 'stamp') {
@@ -1279,8 +1286,12 @@ export default function App() {
               return next;
             });
           }}
-          onCommitStampsHistory={() => {
-            pushHistorySnapshot({ rasterDirty: false });
+          onEraseStampsByIds={(ids) => {
+            setStamps((prev) => {
+              const next = prev.filter((s) => !ids.has(s.id));
+              pushHistorySnapshot({ rasterDirty: false, stamps: next });
+              return next;
+            });
           }}
           onAddPath={(p) => {
             const next = [...paths, p];
@@ -1328,9 +1339,12 @@ export default function App() {
             onSelectStampAsset={(asset) => {
               setActiveTool('stamp');
               const builtin = BUILTIN_STAMPS.find((b) => b.id === asset.id);
+              const isSingle = Boolean(builtin?.isSingle);
               updateToolSettings('stamp', {
                 assetId: asset.id,
                 scale: builtin?.defaultScale ?? asset.defaultScale,
+                placementMode: isSingle ? 'area' : 'single',
+                autoVariant: isSingle,
               });
             }}
             customAssets={customAssets}

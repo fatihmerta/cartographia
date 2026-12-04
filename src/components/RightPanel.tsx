@@ -174,7 +174,11 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const filteredAssets = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allAssets.filter((a) => {
-      if (category !== 'all' && a.category !== category) return false;
+      if (category === 'singles') {
+        if (!a.isSingle) return false;
+      } else if (category !== 'all' && a.category !== category) {
+        return false;
+      }
       if (!q) return true;
       return (
         a.name.toLowerCase().includes(q) ||
@@ -576,6 +580,33 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             <div className="mb-4 pb-3 border-b border-[#2e323b]">
               <SectionLabel>{t.stampFineTuning}</SectionLabel>
               <SliderRow
+                label={t.areaSize}
+                value={settings.stamp.areaRadius}
+                min={28}
+                max={340}
+                step={4}
+                display={`${settings.stamp.areaRadius}px`}
+                onChange={(areaRadius) => onUpdateSettings('stamp', { areaRadius })}
+              />
+              <SliderRow
+                label={t.density}
+                value={settings.stamp.density}
+                min={0.1}
+                max={1}
+                step={0.05}
+                display={`${Math.round(settings.stamp.density * 100)}%`}
+                onChange={(density) => onUpdateSettings('stamp', { density })}
+              />
+              <SliderRow
+                label={t.rotation}
+                value={settings.stamp.rotation}
+                min={-180}
+                max={180}
+                step={5}
+                display={`${settings.stamp.rotation}°`}
+                onChange={(rotation) => onUpdateSettings('stamp', { rotation })}
+              />
+              <SliderRow
                 label={t.opacity}
                 value={settings.stamp.opacity}
                 min={0.15}
@@ -583,16 +614,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 step={0.05}
                 display={`${Math.round(settings.stamp.opacity * 100)}%`}
                 onChange={(opacity) => onUpdateSettings('stamp', { opacity })}
-              />
-              <SliderRow
-                label={t.scatterSpacing}
-                value={settings.stamp.scatterSpacing}
-                min={22}
-                max={180}
-                display={`${settings.stamp.scatterSpacing}px`}
-                onChange={(scatterSpacing) =>
-                  onUpdateSettings('stamp', { scatterSpacing })
-                }
               />
               <SliderRow
                 label={t.scatterJitter}
