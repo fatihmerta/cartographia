@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #131417;
+  --bg-chrome: #181a1e;
+  --bg-panel: #1d1f23;
+  --bg-control: #252830;
+  --bg-hover: #2d313b;
+  --border-hairline: #2e323b;
+  --accent: #d99b38;
+  --accent-hover: #e5a93b;
+  --text-primary: #e8eaed;
+  --text-muted: #8d94a0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Crisp studio scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #181a1e;
+}
+::-webkit-scrollbar-thumb {
+  background: #353944;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #494f5e;
+}
+
+/* Flat crisp range sliders */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #30343e;
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e8eaed;
+  border: 2px solid #d99b38;
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+
+input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
